@@ -1,29 +1,18 @@
-"""
-Minimal pipeline:
-camera -> Haar face box -> MediaPipe FaceMesh (full-frame) -> extract 5 keypoints -> draw
-
-Run:
-python -m src.landmarks
-
-Keys:
-q : quit
-"""
 import cv2
 import numpy as np
 import mediapipe as mp
-# 5-point indices (FaceMesh)
+
 IDX_LEFT_EYE = 33
 IDX_RIGHT_EYE = 263
 IDX_NOSE_TIP = 1
 IDX_MOUTH_LEFT = 61
 IDX_MOUTH_RIGHT = 291
 def main():
-    # Haar
     cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
     face = cv2.CascadeClassifier(cascade_path)
     if face.empty():
         raise RuntimeError(f"Failed to load cascade: {cascade_path}")
-    # FaceMesh
+    
     fm = mp.solutions.face_mesh.FaceMesh(
         static_image_mode=False,
         max_num_faces=1,
@@ -45,11 +34,9 @@ def main():
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         faces = face.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60))
 
-        # draw ALL haar faces (no ranking)
         for (x, y, w, h) in faces:
             cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
 
-        # FaceMesh on full frame (simple)
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         res = fm.process(rgb)
 
@@ -61,15 +48,13 @@ def main():
             for i in idxs:
                 p = lm[i]
                 pts.append([p.x * W, p.y * H])
-            kps = np.array(pts, dtype=np.float32) # (5,2)
+            kps = np.array(pts, dtype=np.float32)
 
-            # enforce left/right ordering
             if kps[0, 0] > kps[1, 0]:
                 kps[[0, 1]] = kps[[1, 0]]
             if kps[3, 0] > kps[4, 0]:
                 kps[[3, 4]] = kps[[4, 3]]
             
-            # draw 5 points
             for (px, py) in kps.astype(int):
                 cv2.circle(frame, (int(px), int(py)), 4, (0, 255, 0), -1)
             

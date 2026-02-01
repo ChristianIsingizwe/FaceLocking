@@ -1,23 +1,5 @@
-# src/recognize.py
-"""
-Multi-face recognition (CPU-friendly) using your now-stable pipeline:
-Haar (multi-face) -> FaceMesh 5pt (per-face ROI) -> align_face_5pt (112x112)
--> ArcFace ONNX embedding -> cosine distance to DB -> label each face.
-Run:
-python -m src.recognize
-Keys:
-q : quit
-r : reload DB from disk (data/db/face_db.npz)
-+/- : adjust threshold (distance) live
-d : toggle debug overlay
-Notes:
-- We run FaceMesh on EACH Haar face ROI (not the full frame).
-- DB is expected from enroll: data/db/face_db.npz (name -> embedding vector)
-- Distance definition: cosine_distance = 1 - cosine_similarity.
-"""
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -34,9 +16,6 @@ except Exception as e:
 
 from .haar_5pt import align_face_5pt
 
-# -------------------------
-# Data
-# -------------------------
 
 @dataclass
 class FaceDet:
@@ -45,7 +24,7 @@ class FaceDet:
     x2: int
     y2: int
     score: float
-    kps: np.ndarray  # (5,2) float32 in FULL-frame coords
+    kps: np.ndarray
 
 @dataclass
 class MatchResult:
@@ -54,9 +33,6 @@ class MatchResult:
     similarity: float
     accepted: bool
 
-# -------------------------
-# Math helpers
-# -------------------------
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
     a = a.reshape(-1).astype(np.float32)
@@ -112,9 +88,6 @@ def _kps_span_ok(kps: np.ndarray, min_eye_dist: float) -> bool:
         return False
     return True
 
-# -------------------------
-# DB helpers
-# -------------------------
 
 def load_db_npz(db_path: Path) -> Dict[str, np.ndarray]:
     if not db_path.exists():
@@ -123,9 +96,6 @@ def load_db_npz(db_path: Path) -> Dict[str, np.ndarray]:
     data = np.load(str(db_path), allow_pickle=True)
     return {k: np.asarray(data[k], dtype=np.float32).reshape(-1) for k in data.files}
 
-# -------------------------
-# Embedder
-# -------------------------
 
 class ArcFaceEmbedderONNX:
     def __init__(
@@ -145,7 +115,6 @@ class ArcFaceEmbedderONNX:
             img = cv2.resize(img, (self.in_w, self.in_h))
         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32)
         rgb = (rgb - 127.5) / 128.0
-        # return np.transpose(rgb, (2, 0, 1))[None, ...]
         return rgb[None, ...]
 
     def embed(self, img: np.ndarray) -> np.ndarray:
@@ -154,9 +123,6 @@ class ArcFaceEmbedderONNX:
         v = y.reshape(-1).astype(np.float32)
         return v / (np.linalg.norm(v) + 1e-12)
 
-# -------------------------
-# Haar + FaceMesh detector
-# -------------------------
 
 class HaarFaceMesh5pt:
     def __init__(
@@ -222,9 +188,6 @@ class HaarFaceMesh5pt:
 
         return out
 
-# -------------------------
-# Matcher
-# -------------------------
 
 class FaceDBMatcher:
     def __init__(self, db: Dict[str, np.ndarray], dist_thresh: float):
@@ -252,9 +215,6 @@ class FaceDBMatcher:
 
         return MatchResult(self.names[i] if ok else None, dist, sim, ok)
 
-# -------------------------
-# Demo
-# -------------------------
 
 def main():
     db_path = Path("data/db/face_db.npz")

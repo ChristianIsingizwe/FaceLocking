@@ -1,24 +1,3 @@
-# src/enroll.py
-"""
-enroll.py
-Enrollment tool using your working pipeline:
-camera -> Haar detection -> FaceMesh 5pt -> align_face_5pt (112x112) -> ArcFace embedding
-Stores template per identity (mean embedding, L2-normalized).
-Re-enroll behavior:
-- If data/enroll/<name> already contains aligned crops, those are loaded,
-  embedded again, and INCLUDED in the template. New captures are appended.
-Outputs:
-- data/db/face_db.npz (name -> embedding vector)
-- data/db/face_db.json (metadata)
-Optional:
-- data/enroll/<name>/*.jpg aligned face crops
-Controls:
-- SPACE: capture one sample (if face found)
-- a: auto-capture toggle (captures periodically)
-- s: save enrollment (after enough total samples)
-- r: reset NEW samples (keeps existing crops on disk)
-- q: quit
-"""
 from __future__ import annotations
 
 import json
@@ -33,9 +12,6 @@ import numpy as np
 from .haar_5pt import Haar5ptDetector, align_face_5pt
 from .embed import ArcFaceEmbedderONNX
 
-# -------------------------
-# Config
-# -------------------------
 
 @dataclass
 class EnrollConfig:
@@ -47,13 +23,9 @@ class EnrollConfig:
     auto_capture_every_s: float = 0.25
     max_existing_crops: int = 300
 
-    # UI
     window_main: str = "enroll"
     window_aligned: str = "aligned_112"
 
-# -------------------------
-# DB helpers
-# -------------------------
 
 def ensure_dirs(cfg: EnrollConfig) -> None:
     cfg.out_db_npz.parent.mkdir(parents=True, exist_ok=True)
@@ -73,15 +45,10 @@ def save_db(cfg: EnrollConfig, db: Dict[str, np.ndarray], meta: dict) -> None:
     cfg.out_db_json.write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
 def mean_embedding(embeddings: List[np.ndarray]) -> np.ndarray:
-    """Mean + L2 normalize."""
     E = np.stack([e.reshape(-1) for e in embeddings], axis=0).astype(np.float32)
     m = E.mean(axis=0)
     m = m / (np.linalg.norm(m) + 1e-12)
     return m.astype(np.float32)
-
-# -------------------------
-# Crops loader
-# -------------------------
 
 def _list_existing_crops(person_dir: Path, max_count: int) -> List[Path]:
     if not person_dir.exists():
@@ -97,9 +64,7 @@ def load_existing_samples_from_crops(
     emb: ArcFaceEmbedderONNX,
     person_dir: Path,
 ) -> List[np.ndarray]:
-    """
-    Reads aligned crops from disk and re-embeds them.
-    """
+
     if not cfg.save_crops:
         return []
 
@@ -118,9 +83,6 @@ def load_existing_samples_from_crops(
 
     return base
 
-# -------------------------
-# UI helpers
-# -------------------------
 
 def draw_status(
     frame: np.ndarray,
@@ -165,10 +127,6 @@ def draw_status(
             cv2.LINE_AA,
         )
         y += 26
-
-# -------------------------
-# Main
-# -------------------------
 
 def main():
     cfg = EnrollConfig()
@@ -260,7 +218,6 @@ def main():
                     fn = person_dir / f"{int(now * 1000)}.jpg"
                     cv2.imwrite(str(fn), aligned)
 
-            # FPS
             frames += 1
             dt = time.time() - t0
             if dt >= 1.0:
@@ -304,7 +261,7 @@ def main():
                 new_samples.clear()
                 status_msg = "NEW samples reset (existing kept)."
 
-            if key == ord(" "):  # SPACE
+            if key == ord(" "): 
                 if aligned is None:
                     status_msg = "No face detected. Not captured."
                 else:

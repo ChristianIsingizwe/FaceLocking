@@ -1,15 +1,3 @@
-# src/haar_5pt.py
-"""
-Haar face detection + practical 5-point landmarks (MediaPipe FaceMesh).
-Why this works for you:
-- Haar is fast and robust on CPU.
-- MediaPipe FaceMesh confirms a real face and gives stable landmarks.
-- We extract ONLY 5 keypoints: left_eye, right_eye, nose_tip, mouth_left, mouth_right
-- We rebuild bbox from keypoints (centered), so no "aside" offset.
-- We reject Haar false positives if FaceMesh doesn't produce landmarks.
-Run:
-python -m src.haar_5pt
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,9 +12,6 @@ except Exception as e:
     mp = None
     _MP_IMPORT_ERROR = e
 
-# -------------------------
-# Data
-# -------------------------
 
 @dataclass
 class FaceKpsBox:
@@ -35,20 +20,13 @@ class FaceKpsBox:
     x2: int
     y2: int
     score: float
-    kps: np.ndarray  # (5,2) float32
+    kps: np.ndarray 
 
-# -------------------------
-# Helpers
-# -------------------------
 
 def _estimate_norm_5pt(
     kps_5x2: np.ndarray,
     out_size: Tuple[int, int] = (112, 112),
 ) -> np.ndarray:
-    """
-    Build 2x3 affine matrix mapping 5pts to ArcFace-style template.
-    Order: [Leye, Reye, Nose, Lmouth, Rmouth]
-    """
     k = kps_5x2.astype(np.float32)
 
     dst = np.array(
@@ -136,10 +114,6 @@ def _kps_span_ok(kps: np.ndarray, min_eye_dist: float = 12.0) -> bool:
     if not (lm[1] > no[1] and rm[1] > no[1]):
         return False
     return True
-
-# -------------------------
-# Detector
-# -------------------------
 
 class Haar5ptDetector:
     def __init__(
@@ -269,9 +243,6 @@ class Haar5ptDetector:
             )
         ][:max_faces]
 
-# -------------------------
-# Demo
-# -------------------------
 
 def main():
     cap = cv2.VideoCapture(0)

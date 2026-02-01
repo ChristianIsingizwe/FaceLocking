@@ -1,4 +1,3 @@
-# src/camera.py
 import cv2
 def main():
     cap = cv2.VideoCapture(0)

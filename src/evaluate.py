@@ -1,17 +1,3 @@
-# src/evaluate.py
-"""
-evaluate.py
-Threshold tuning / evaluation using enrollment crops (aligned 112x112).
-Assumptions:
-- Enrollment crops exist under: data/enroll/<name>/*.jpg
-- Crops are aligned (112x112) already (as saved by enroll.py / haar_5pt pipeline)
-- Uses ArcFaceEmbedderONNX from embed.py (your working embedder)
-Outputs:
-- Prints summary stats for genuine/impostor cosine distances
-- Suggests a threshold based on a target FAR
-Run:
-python -m src.evaluate
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -23,38 +9,25 @@ import numpy as np
 
 from .embed import ArcFaceEmbedderONNX
 
-# -------------------------
-# Config
-# -------------------------
 
 @dataclass
 class EvalConfig:
     enroll_dir: Path = Path("data/enroll")
     min_imgs_per_person: int = 5
-    max_imgs_per_person: int = 80  # cap for speed
-    target_far: float = 0.01  # 1% FAR target
+    max_imgs_per_person: int = 80 
+    target_far: float = 0.01  
     thresholds: Tuple[float, float, float] = (0.10, 1.20, 0.01)  # start, end, step
 
-    # Optional sanity constraints
     require_size: Tuple[int, int] = (112, 112)
 
-# -------------------------
-# Math
-# -------------------------
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
     a = a.reshape(-1).astype(np.float32)
     b = b.reshape(-1).astype(np.float32)
-    # embeddings are already L2-normalized in embed, so dot is cosine
     return float(np.dot(a, b))
 
 def cosine_distance(a: np.ndarray, b: np.ndarray) -> float:
-    # distance = 1 - cosine similarity
     return 1.0 - cosine_similarity(a, b)
-
-# -------------------------
-# IO
-# -------------------------
 
 def list_people(cfg: EvalConfig) -> List[Path]:
     if not cfg.enroll_dir.exists():
@@ -80,7 +53,6 @@ def load_embeddings_for_person(
         if img is None:
             continue
 
-        # Skip non-aligned crops to keep eval clean
         if cfg.require_size is not None and not _is_aligned_crop(img, cfg.require_size):
             continue
 
@@ -88,10 +60,6 @@ def load_embeddings_for_person(
         embs.append(res.embedding)
 
     return embs
-
-# -------------------------
-# Eval
-# -------------------------
 
 def pairwise_distances(
     embs_a: List[np.ndarray],
@@ -119,8 +87,6 @@ def sweep_thresholds(
     t0, t1, step = cfg.thresholds
     thresholds = np.arange(t0, t1 + 1e-9, step, dtype=np.float32)
 
-    # FAR: impostor accepted => dist <= thr
-    # FRR: genuine rejected  => dist > thr
     results = []
     for thr in thresholds:
         far = float(np.mean(impostor <= thr)) if impostor.size else 0.0
@@ -139,9 +105,6 @@ def describe(arr: np.ndarray) -> str:
         f"p95={np.percentile(arr, 95):.3f}"
     )
 
-# -------------------------
-# Main
-# -------------------------
 
 def main():
     cfg = EvalConfig()
@@ -157,7 +120,6 @@ def main():
         print("No enrolled people found.")
         return
 
-    # Load embeddings per person
     per_person: Dict[str, List[np.ndarray]] = {}
 
     for pdir in people_dirs:
@@ -177,14 +139,12 @@ def main():
         print("Not enough data to evaluate. Enroll more samples.")
         return
 
-    # Genuine (same identity)
     genuine_all: List[float] = []
     for name in names:
         genuine_all.extend(
             pairwise_distances(per_person[name], per_person[name], same=True)
         )
 
-    # Impostor (different identities)
     impostor_all: List[float] = []
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
@@ -205,7 +165,6 @@ def main():
 
     results = sweep_thresholds(genuine, impostor, cfg)
 
-    # Choose threshold with FAR <= target_far and minimal FRR
     best = None
     for thr, far, frr in results:
         if far <= cfg.target_far:
@@ -229,7 +188,6 @@ def main():
             "Try widening threshold sweep range or collecting more varied samples."
         )
 
-    # Extra: similarity-style threshold
     if best is not None:
         sim_thr = 1.0 - best[0]
         print(

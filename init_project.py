@@ -1,6 +1,5 @@
 from pathlib import Path
 
-# Canonical project structure
 structure = {
     "data/enroll": [],
     "data/db": [],
